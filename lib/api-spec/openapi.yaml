@@ -1,22 +1,31 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: JUSL Boys Hostel Mess API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: conveners
+    description: Mess convener operations
+  - name: meals
+    description: Daily meal routine operations
+  - name: ratings
+    description: Meal rating operations
+  - name: notifications
+    description: Notice/notification operations
+  - name: admin
+    description: Admin operations
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +33,286 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /conveners:
+    get:
+      operationId: getConveners
+      tags: [conveners]
+      summary: Get all mess conveners
+      responses:
+        "200":
+          description: List of conveners
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Convener"
+    post:
+      operationId: createConvener
+      tags: [conveners]
+      summary: Create a new convener (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateConvenerInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Convener"
+
+  /conveners/{id}:
+    put:
+      operationId: updateConvener
+      tags: [conveners]
+      summary: Update a convener (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateConvenerInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Convener"
+    delete:
+      operationId: deleteConvener
+      tags: [conveners]
+      summary: Delete a convener (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /meals:
+    get:
+      operationId: getMeals
+      tags: [meals]
+      summary: Get all meal entries (optionally filter by date)
+      parameters:
+        - name: date
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of meals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Meal"
+    post:
+      operationId: createMeal
+      tags: [meals]
+      summary: Create a meal entry (convener only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMealInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meal"
+
+  /meals/{id}:
+    put:
+      operationId: updateMeal
+      tags: [meals]
+      summary: Update a meal entry (convener only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMealInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meal"
+
+  /ratings:
+    get:
+      operationId: getRatings
+      tags: [ratings]
+      summary: Get all ratings
+      responses:
+        "200":
+          description: List of ratings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Rating"
+    post:
+      operationId: createRating
+      tags: [ratings]
+      summary: Submit a meal rating
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRatingInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rating"
+
+  /ratings/top-meals:
+    get:
+      operationId: getTopMeals
+      tags: [ratings]
+      summary: Get top rated meals by convener (by rating count)
+      responses:
+        "200":
+          description: Top rated meals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TopMeal"
+
+  /ratings/summary:
+    get:
+      operationId: getRatingsSummary
+      tags: [ratings]
+      summary: Get rating summary per convener
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConvenerRatingSummary"
+
+  /notifications:
+    get:
+      operationId: getNotifications
+      tags: [notifications]
+      summary: Get all notifications/notices
+      responses:
+        "200":
+          description: List of notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Notification"
+    post:
+      operationId: createNotification
+      tags: [notifications]
+      summary: Post a notice (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateNotificationInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notification"
+
+  /notifications/{id}:
+    delete:
+      operationId: deleteNotification
+      tags: [notifications]
+      summary: Delete a notification (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /admin/login:
+    post:
+      operationId: adminLogin
+      tags: [admin]
+      summary: Admin login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLoginInput"
+      responses:
+        "200":
+          description: Login result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminLoginResult"
+
+  /convener/login:
+    post:
+      operationId: convenerLogin
+      tags: [conveners]
+      summary: Convener login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConvenerLoginInput"
+      responses:
+        "200":
+          description: Login result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConvenerLoginResult"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +323,282 @@ components:
       required:
         - status
 
+    Convener:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        section:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - section
+        - isActive
+        - createdAt
+
+    CreateConvenerInput:
+      type: object
+      properties:
+        name:
+          type: string
+        section:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+      required:
+        - name
+        - section
+        - password
+
+    UpdateConvenerInput:
+      type: object
+      properties:
+        name:
+          type: string
+        section:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        isActive:
+          type: boolean
+
+    Meal:
+      type: object
+      properties:
+        id:
+          type: integer
+        convenerId:
+          type: integer
+        convenerName:
+          type: string
+        date:
+          type: string
+        mealType:
+          type: string
+        items:
+          type: string
+        description:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - convenerId
+        - convenerName
+        - date
+        - mealType
+        - items
+        - createdAt
+
+    CreateMealInput:
+      type: object
+      properties:
+        convenerId:
+          type: integer
+        date:
+          type: string
+        mealType:
+          type: string
+        items:
+          type: string
+        description:
+          type: string
+      required:
+        - convenerId
+        - date
+        - mealType
+        - items
+
+    UpdateMealInput:
+      type: object
+      properties:
+        date:
+          type: string
+        mealType:
+          type: string
+        items:
+          type: string
+        description:
+          type: string
+
+    Rating:
+      type: object
+      properties:
+        id:
+          type: integer
+        mealId:
+          type: integer
+        score:
+          type: integer
+        comment:
+          type: string
+        raterName:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - mealId
+        - score
+        - createdAt
+
+    CreateRatingInput:
+      type: object
+      properties:
+        mealId:
+          type: integer
+        score:
+          type: integer
+        comment:
+          type: string
+        raterName:
+          type: string
+      required:
+        - mealId
+        - score
+
+    TopMeal:
+      type: object
+      properties:
+        mealId:
+          type: integer
+        mealItems:
+          type: string
+        mealType:
+          type: string
+        date:
+          type: string
+        convenerId:
+          type: integer
+        convenerName:
+          type: string
+        convenerSection:
+          type: string
+        averageScore:
+          type: number
+        ratingCount:
+          type: integer
+      required:
+        - mealId
+        - mealItems
+        - mealType
+        - date
+        - convenerId
+        - convenerName
+        - convenerSection
+        - averageScore
+        - ratingCount
+
+    ConvenerRatingSummary:
+      type: object
+      properties:
+        convenerId:
+          type: integer
+        convenerName:
+          type: string
+        convenerSection:
+          type: string
+        totalRatings:
+          type: integer
+        averageScore:
+          type: number
+      required:
+        - convenerId
+        - convenerName
+        - convenerSection
+        - totalRatings
+        - averageScore
+
+    Notification:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        content:
+          type: string
+        fileUrl:
+          type: string
+        fileType:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - title
+        - createdAt
+
+    CreateNotificationInput:
+      type: object
+      properties:
+        title:
+          type: string
+        content:
+          type: string
+        fileUrl:
+          type: string
+        fileType:
+          type: string
+      required:
+        - title
+
+    AdminLoginInput:
+      type: object
+      properties:
+        password:
+          type: string
+      required:
+        - password
+
+    AdminLoginResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        token:
+          type: string
+        message:
+          type: string
+      required:
+        - success
+
+    ConvenerLoginInput:
+      type: object
+      properties:
+        convenerId:
+          type: integer
+        password:
+          type: string
+      required:
+        - convenerId
+        - password
+
+    ConvenerLoginResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        convener:
+          $ref: "#/components/schemas/Convener"
+        message:
+          type: string
+      required:
+        - success
