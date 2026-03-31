@@ -4,10 +4,19 @@ import { useGetMeals, useGetTopMeals, useGetRatingsSummary, getGetMealsQueryKey,
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Star, Trophy, ArrowRight, UtensilsCrossed, Calendar } from "lucide-react";
+import { Star, Trophy, ArrowRight, UtensilsCrossed, Calendar, Users } from "lucide-react";
 import { Link } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { motion } from "framer-motion";
+
+const MEAL_ORDER = ["Breakfast", "Lunch", "Dinner", "Late Dinner"];
+
+const mealBadgeStyle: Record<string, string> = {
+  "Breakfast": "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-700",
+  "Lunch":     "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-700",
+  "Dinner":    "bg-primary/10 text-primary border-primary/30",
+  "Late Dinner": "bg-indigo-100 text-indigo-800 border-indigo-300 dark:bg-indigo-900/30 dark:text-indigo-300 dark:border-indigo-700",
+};
 
 export default function Home() {
   const today = format(new Date(), 'yyyy-MM-dd');
@@ -27,6 +36,24 @@ export default function Home() {
 
   // Sort top meals by ratingCount descending
   const sortedTopMeals = topMeals ? [...topMeals].sort((a, b) => b.ratingCount - a.ratingCount) : [];
+
+  // Group meals by convener, preserving order of first appearance
+  type MealType = NonNullable<typeof meals>[number];
+  const convenerGroups: { convenerId: number; convenerName: string; meals: MealType[] }[] = [];
+  if (meals) {
+    for (const meal of meals) {
+      const existing = convenerGroups.find(g => g.convenerId === meal.convenerId);
+      if (existing) {
+        existing.meals.push(meal);
+      } else {
+        convenerGroups.push({ convenerId: meal.convenerId, convenerName: meal.convenerName, meals: [meal] });
+      }
+    }
+    // Sort each group's meals in standard meal order
+    for (const group of convenerGroups) {
+      group.meals.sort((a, b) => MEAL_ORDER.indexOf(a.mealType) - MEAL_ORDER.indexOf(b.mealType));
+    }
+  }
 
   return (
     <Layout>
@@ -52,37 +79,53 @@ export default function Home() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-6">
             {mealsLoading ? (
-              <div className="space-y-4">
-                {[1, 2, 3].map(i => <Skeleton key={i} className="h-40 w-full rounded-xl" />)}
+              <div className="space-y-6">
+                {[1, 2, 3].map(i => <Skeleton key={i} className="h-48 w-full rounded-xl" />)}
               </div>
-            ) : meals && meals.length > 0 ? (
-              <div className="grid gap-4">
-                {meals.map((meal, i) => (
+            ) : convenerGroups.length > 0 ? (
+              <div className="space-y-6">
+                {convenerGroups.map((group, groupIdx) => (
                   <motion.div
-                    key={meal.id}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: i * 0.1 }}
+                    key={group.convenerId}
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: groupIdx * 0.12 }}
                   >
-                    <Card className="border-border/50 shadow-sm hover:shadow-md transition-shadow bg-card/50 backdrop-blur-sm">
-                      <CardContent className="p-6">
-                        <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
-                          <div>
-                            <div className="flex items-center gap-2 mb-2">
-                              <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
-                                {meal.mealType}
-                              </Badge>
-                              <span className="text-sm text-muted-foreground font-medium flex items-center gap-1">
-                                <UtensilsCrossed className="w-3 h-3" />
-                                Convener: {meal.convenerName}
-                              </span>
-                            </div>
-                            <p className="text-lg font-semibold mt-2">{meal.items}</p>
-                            {meal.description && (
-                              <p className="text-muted-foreground text-sm mt-1">{meal.description}</p>
-                            )}
-                          </div>
+                    <Card className={`overflow-hidden border-2 shadow-sm ${groupIdx === 0 ? 'border-primary/30' : 'border-border/60'}`}>
+                      {/* Convener header */}
+                      <div className={`flex items-center gap-3 px-5 py-3 border-b ${groupIdx === 0 ? 'bg-primary/8 border-primary/20' : 'bg-muted/40 border-border/40'}`}>
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shrink-0 ${groupIdx === 0 ? 'bg-primary text-primary-foreground' : 'bg-muted-foreground/20 text-muted-foreground'}`}>
+                          {groupIdx + 1}
                         </div>
+                        <div>
+                          <p className="font-semibold text-sm leading-none">{group.convenerName}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                            <Users className="w-3 h-3" /> Convener
+                          </p>
+                        </div>
+                        {groupIdx === 0 && (
+                          <Badge className="ml-auto text-xs bg-primary text-primary-foreground">First Convener</Badge>
+                        )}
+                      </div>
+
+                      {/* Meals list */}
+                      <CardContent className="p-0 divide-y divide-border/50">
+                        {group.meals.map((meal) => (
+                          <div key={meal.id} className="flex items-start gap-4 px-5 py-4 hover:bg-muted/30 transition-colors">
+                            <Badge
+                              variant="outline"
+                              className={`shrink-0 mt-0.5 text-xs font-semibold ${mealBadgeStyle[meal.mealType] ?? mealBadgeStyle["Dinner"]}`}
+                            >
+                              {meal.mealType}
+                            </Badge>
+                            <div className="min-w-0">
+                              <p className="font-semibold text-base leading-snug">{meal.items}</p>
+                              {meal.description && (
+                                <p className="text-muted-foreground text-sm mt-0.5">{meal.description}</p>
+                              )}
+                            </div>
+                          </div>
+                        ))}
                       </CardContent>
                     </Card>
                   </motion.div>
