@@ -167,7 +167,8 @@ export default function Home() {
               </Card>
             )}
 
-            {/* Previous Days History */}
+            {/* Previous Days History — only shown when records exist */}
+            {(historyLoading || pastDayGroups.length > 0) && (
             <div className="pt-4">
               <h2 className="text-xl font-bold tracking-tight mb-4 flex items-center gap-2">
                 <History className="w-5 h-5 text-muted-foreground" />
@@ -177,7 +178,7 @@ export default function Home() {
                 <div className="space-y-2">
                   {[1, 2, 3].map(i => <Skeleton key={i} className="h-14 w-full rounded-xl" />)}
                 </div>
-              ) : pastDayGroups.length > 0 ? (
+              ) : (
                 <div className="space-y-2">
                   {pastDayGroups.map((day) => {
                     const isOpen = expandedDay === day.date;
@@ -240,10 +241,9 @@ export default function Home() {
                     );
                   })}
                 </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">No previous meal records found.</p>
               )}
             </div>
+            )}
 
             <div className="pt-8">
               <h2 className="text-2xl font-bold tracking-tight mb-6 flex items-center gap-2">
