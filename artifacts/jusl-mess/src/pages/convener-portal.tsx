@@ -21,7 +21,7 @@ export default function ConvenerPortal() {
   const [loginPass, setLoginPass] = useState("");
   
   // Meal Form State
-  const [mealType, setMealType] = useState<string>("Lunch");
+  const [mealType, setMealType] = useState<string>("Breakfast");
   const [items, setItems] = useState("");
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
@@ -170,8 +170,9 @@ export default function ConvenerPortal() {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="Breakfast">Breakfast</SelectItem>
-                          <SelectItem value="Lunch">Lunch</SelectItem>
+                          <SelectItem value="Lunch">Lunch (Optional)</SelectItem>
                           <SelectItem value="Dinner">Dinner</SelectItem>
+                          <SelectItem value="Late Dinner">Late Dinner (2nd Session)</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -214,7 +215,10 @@ export default function ConvenerPortal() {
                 <CardTitle className="text-lg">Quick Guidelines</CardTitle>
               </CardHeader>
               <CardContent className="text-sm text-muted-foreground space-y-3">
-                <p>• Post meals before 9 AM for Lunch, and before 4 PM for Dinner.</p>
+                <p>• <strong>Breakfast</strong> — Morning meal (post before 9 AM).</p>
+                <p>• <strong>Lunch</strong> — Midday meal (optional, not always served).</p>
+                <p>• <strong>Dinner</strong> — Main evening meal (post before 4 PM).</p>
+                <p>• <strong>Late Dinner</strong> — 2nd dinner session if applicable.</p>
                 <p>• Be specific with item names to help students know exactly what's served.</p>
                 <p>• Your meals will be rated by students. High ratings improve your standing!</p>
               </CardContent>

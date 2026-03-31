@@ -21,10 +21,11 @@ import { Tabs, TabsContent, Select, SelectContent, SelectItem, SelectTrigger, Se
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
-import { Shield, LogOut, UserPlus, Trash2, Edit, Megaphone, CheckCircle2, XCircle } from "lucide-react";
-import { format } from "date-fns";
+import { Shield, LogOut, UserPlus, Trash2, Megaphone, Clock, AlertCircle, CheckCircle2 } from "lucide-react";
+import { format, differenceInDays } from "date-fns";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
 
 // Fix Tabs imports
 import { Tabs as CustomTabs, TabsList as CustomTabsList, TabsTrigger as CustomTabsTrigger, TabsContent as CustomTabsContent } from "@/components/ui/tabs";
@@ -250,20 +251,39 @@ export default function Admin() {
               <div className="md:col-span-2">
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-lg">Active Conveners</CardTitle>
+                    <CardTitle className="text-lg">Current Conveners</CardTitle>
+                    <CardDescription className="flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                      <Clock className="w-3 h-3" /> Conveners rotate every minimum 15 days
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="rounded-md border divide-y">
-                      {conveners.length > 0 ? conveners.map(c => (
-                        <div key={c.id} className="flex items-center justify-between p-4 bg-card hover:bg-muted/20 transition-colors">
-                          <div>
-                            <div className="flex items-center gap-2">
+                      {conveners.length > 0 ? conveners.map(c => {
+                        const daysServed = differenceInDays(new Date(), new Date(c.createdAt));
+                        const eligibleForChange = daysServed >= 15;
+                        return (
+                        <div key={c.id} className={`flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 gap-3 bg-card hover:bg-muted/20 transition-colors ${eligibleForChange ? 'border-l-2 border-l-amber-500' : ''}`}>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2 mb-1">
                               <span className="font-semibold">{c.name}</span>
                               <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-mono">ID: {c.id}</span>
+                              {eligibleForChange ? (
+                                <Badge variant="outline" className="text-xs border-amber-500 text-amber-600 dark:text-amber-400 gap-1">
+                                  <AlertCircle className="w-3 h-3" /> Eligible for rotation
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="text-xs border-green-500 text-green-600 dark:text-green-400 gap-1">
+                                  <CheckCircle2 className="w-3 h-3" /> {15 - daysServed} days remaining
+                                </Badge>
+                              )}
                             </div>
                             <p className="text-sm text-muted-foreground">{c.section} {c.phone ? `• ${c.phone}` : ''}</p>
+                            <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
+                              <Clock className="w-3 h-3" />
+                              Serving since {format(new Date(c.createdAt), 'MMM d, yyyy')} — <strong>{daysServed} day{daysServed !== 1 ? 's' : ''}</strong>
+                            </p>
                           </div>
-                          <div className="flex items-center gap-4">
+                          <div className="flex items-center gap-4 shrink-0">
                             <div className="flex items-center gap-2">
                               <Label className="text-xs cursor-pointer">{c.isActive ? 'Active' : 'Inactive'}</Label>
                               <Switch 
@@ -276,10 +296,15 @@ export default function Admin() {
                             </Button>
                           </div>
                         </div>
-                      )) : (
+                        );
+                      }) : (
                         <div className="p-8 text-center text-muted-foreground">No conveners registered yet.</div>
                       )}
                     </div>
+                    <p className="text-xs text-muted-foreground mt-3 flex items-center gap-1">
+                      <AlertCircle className="w-3 h-3 text-amber-500" />
+                      To change a convener: add the new one, then deactivate or delete the old one.
+                    </p>
                   </CardContent>
                 </Card>
               </div>
