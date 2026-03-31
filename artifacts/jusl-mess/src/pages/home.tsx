@@ -4,10 +4,11 @@ import { useGetMeals, useGetTopMeals, useGetRatingsSummary, getGetMealsQueryKey,
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Star, Trophy, ArrowRight, UtensilsCrossed, Calendar, ChefHat } from "lucide-react";
+import { Star, Trophy, ArrowRight, UtensilsCrossed, Calendar, ChefHat, History, ChevronDown, ChevronUp } from "lucide-react";
 import { Link } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import { useState } from "react";
 
 const MEAL_ORDER = ["Breakfast", "Lunch", "Dinner", "Late Dinner"];
 
@@ -21,9 +22,15 @@ const mealConfig: Record<string, { label: string; badgeClass: string; icon: stri
 export default function Home() {
   const today = format(new Date(), 'yyyy-MM-dd');
   const displayDate = format(new Date(), 'EEEE, MMMM do');
-  
+  const [expandedDay, setExpandedDay] = useState<string | null>(null);
+
   const { data: meals, isLoading: mealsLoading } = useGetMeals({ date: today }, { 
     query: { queryKey: getGetMealsQueryKey({ date: today }) } 
+  });
+
+  // Fetch all meals (no date filter) for history
+  const { data: allMeals, isLoading: historyLoading } = useGetMeals({}, {
+    query: { queryKey: getGetMealsQueryKey({}) }
   });
   
   const { data: topMeals, isLoading: topMealsLoading } = useGetTopMeals(undefined, {
@@ -38,7 +45,6 @@ export default function Home() {
   const sortedTopMeals = topMeals ? [...topMeals].sort((a, b) => b.ratingCount - a.ratingCount) : [];
 
   // Only one convener is active at a time — pick the first convener from today's meals
-  // and show their full daily menu (Breakfast → Lunch → Dinner → Late Dinner)
   type MealType = NonNullable<typeof meals>[number];
   let todayConvenerName = "";
   let todayMeals: MealType[] = [];
@@ -47,6 +53,29 @@ export default function Home() {
     todayMeals = meals
       .filter(m => m.convenerId === meals[0].convenerId)
       .sort((a, b) => MEAL_ORDER.indexOf(a.mealType) - MEAL_ORDER.indexOf(b.mealType));
+  }
+
+  // Group past meals by date, newest first, excluding today
+  type AllMealType = NonNullable<typeof allMeals>[number];
+  const pastDayGroups: { date: string; convenerName: string; meals: AllMealType[] }[] = [];
+  if (allMeals) {
+    const dateMap = new Map<string, AllMealType[]>();
+    for (const m of allMeals) {
+      if (m.date === today) continue;
+      if (!dateMap.has(m.date)) dateMap.set(m.date, []);
+      dateMap.get(m.date)!.push(m);
+    }
+    // Sort dates descending (most recent first)
+    const sortedDates = [...dateMap.keys()].sort((a, b) => b.localeCompare(a));
+    for (const date of sortedDates) {
+      const dayMeals = dateMap.get(date)!;
+      // Only show the (one) active convener's meals for that day
+      const convenerName = dayMeals[0].convenerName;
+      const sorted = dayMeals
+        .filter(m => m.convenerId === dayMeals[0].convenerId)
+        .sort((a, b) => MEAL_ORDER.indexOf(a.mealType) - MEAL_ORDER.indexOf(b.mealType));
+      pastDayGroups.push({ date, convenerName, meals: sorted });
+    }
   }
 
   return (
@@ -137,6 +166,84 @@ export default function Home() {
                 </CardContent>
               </Card>
             )}
+
+            {/* Previous Days History */}
+            <div className="pt-4">
+              <h2 className="text-xl font-bold tracking-tight mb-4 flex items-center gap-2">
+                <History className="w-5 h-5 text-muted-foreground" />
+                Previous Days
+              </h2>
+              {historyLoading ? (
+                <div className="space-y-2">
+                  {[1, 2, 3].map(i => <Skeleton key={i} className="h-14 w-full rounded-xl" />)}
+                </div>
+              ) : pastDayGroups.length > 0 ? (
+                <div className="space-y-2">
+                  {pastDayGroups.map((day) => {
+                    const isOpen = expandedDay === day.date;
+                    return (
+                      <div key={day.date} className="border border-border/60 rounded-xl overflow-hidden">
+                        {/* Date header row — click to expand */}
+                        <button
+                          onClick={() => setExpandedDay(isOpen ? null : day.date)}
+                          className="w-full flex items-center justify-between px-4 py-3 bg-muted/30 hover:bg-muted/50 transition-colors text-left"
+                        >
+                          <div className="flex items-center gap-3">
+                            <Calendar className="w-4 h-4 text-muted-foreground shrink-0" />
+                            <div>
+                              <span className="font-semibold text-sm">
+                                {format(new Date(day.date), 'EEEE, MMMM d, yyyy')}
+                              </span>
+                              <span className="text-xs text-muted-foreground ml-2">· {day.convenerName}</span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-xs text-muted-foreground">{day.meals.length} meal{day.meals.length !== 1 ? 's' : ''}</span>
+                            {isOpen ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+                          </div>
+                        </button>
+
+                        {/* Expandable meals */}
+                        <AnimatePresence initial={false}>
+                          {isOpen && (
+                            <motion.div
+                              key="content"
+                              initial={{ height: 0, opacity: 0 }}
+                              animate={{ height: "auto", opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }}
+                              transition={{ duration: 0.2 }}
+                              className="overflow-hidden"
+                            >
+                              <div className="divide-y divide-border/40">
+                                {day.meals.map((meal) => {
+                                  const cfg = mealConfig[meal.mealType] ?? mealConfig["Dinner"];
+                                  return (
+                                    <div key={meal.id} className="flex items-start gap-3 px-4 py-3 bg-card hover:bg-muted/20 transition-colors">
+                                      <span className="text-lg shrink-0">{cfg.icon}</span>
+                                      <div className="flex-1 min-w-0">
+                                        <Badge variant="outline" className={`text-xs font-semibold mb-1 ${cfg.badgeClass}`}>
+                                          {cfg.label}
+                                        </Badge>
+                                        <p className="font-medium text-sm leading-snug">{meal.items}</p>
+                                        {meal.description && (
+                                          <p className="text-muted-foreground text-xs mt-0.5">{meal.description}</p>
+                                        )}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">No previous meal records found.</p>
+              )}
+            </div>
 
             <div className="pt-8">
               <h2 className="text-2xl font-bold tracking-tight mb-6 flex items-center gap-2">
