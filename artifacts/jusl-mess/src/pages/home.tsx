@@ -55,9 +55,10 @@ export default function Home() {
       .sort((a, b) => MEAL_ORDER.indexOf(a.mealType) - MEAL_ORDER.indexOf(b.mealType));
   }
 
-  // Group past meals by date, newest first, excluding today
+  // Group past meals by date, excluding today
   type AllMealType = NonNullable<typeof allMeals>[number];
-  const pastDayGroups: { date: string; convenerName: string; meals: AllMealType[] }[] = [];
+  const todayConvenerId = meals && meals.length > 0 ? meals[0].convenerId : null;
+  const pastDayGroups: { date: string; convenerId: number | null; convenerName: string; meals: AllMealType[] }[] = [];
   if (allMeals) {
     const dateMap = new Map<string, AllMealType[]>();
     for (const m of allMeals) {
@@ -65,17 +66,24 @@ export default function Home() {
       if (!dateMap.has(m.date)) dateMap.set(m.date, []);
       dateMap.get(m.date)!.push(m);
     }
-    // Sort dates descending (most recent first)
     const sortedDates = [...dateMap.keys()].sort((a, b) => b.localeCompare(a));
     for (const date of sortedDates) {
       const dayMeals = dateMap.get(date)!;
-      // Only show the (one) active convener's meals for that day
+      const convenerId = dayMeals[0].convenerId;
       const convenerName = dayMeals[0].convenerName;
       const sorted = dayMeals
-        .filter(m => m.convenerId === dayMeals[0].convenerId)
+        .filter(m => m.convenerId === convenerId)
         .sort((a, b) => MEAL_ORDER.indexOf(a.mealType) - MEAL_ORDER.indexOf(b.mealType));
-      pastDayGroups.push({ date, convenerName, meals: sorted });
+      pastDayGroups.push({ date, convenerId, convenerName, meals: sorted });
     }
+    // Sort: today's on-duty convener's records first (newest first), then others (newest first)
+    pastDayGroups.sort((a, b) => {
+      const aIsOnDuty = a.convenerId === todayConvenerId;
+      const bIsOnDuty = b.convenerId === todayConvenerId;
+      if (aIsOnDuty && !bIsOnDuty) return -1;
+      if (!aIsOnDuty && bIsOnDuty) return 1;
+      return b.date.localeCompare(a.date);
+    });
   }
 
   return (
@@ -180,10 +188,25 @@ export default function Home() {
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {pastDayGroups.map((day) => {
+                  {pastDayGroups.map((day, idx) => {
                     const isOpen = expandedDay === day.date;
+                    const isOnDuty = day.convenerId === todayConvenerId;
+                    const prevIsOnDuty = idx > 0 && pastDayGroups[idx - 1].convenerId === todayConvenerId;
+                    const showOtherLabel = !isOnDuty && (idx === 0 || prevIsOnDuty);
+                    const showOnDutyLabel = isOnDuty && (idx === 0 || !pastDayGroups[idx - 1] || pastDayGroups[idx - 1].convenerId !== todayConvenerId);
                     return (
-                      <div key={day.date} className="border border-border/60 rounded-xl overflow-hidden">
+                      <div key={day.date}>
+                        {showOnDutyLabel && (
+                          <p className="text-xs font-semibold uppercase tracking-widest text-primary/70 px-1 pb-1">
+                            {todayConvenerName}'s Previous Meals
+                          </p>
+                        )}
+                        {showOtherLabel && (
+                          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground px-1 pt-3 pb-1">
+                            Previous Conveners
+                          </p>
+                        )}
+                      <div className={`border rounded-xl overflow-hidden ${isOnDuty ? 'border-primary/30' : 'border-border/60'}`}>
                         {/* Date header row — click to expand */}
                         <button
                           onClick={() => setExpandedDay(isOpen ? null : day.date)}
@@ -237,6 +260,7 @@ export default function Home() {
                             </motion.div>
                           )}
                         </AnimatePresence>
+                      </div>
                       </div>
                     );
                   })}
