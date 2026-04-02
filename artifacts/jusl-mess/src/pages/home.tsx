@@ -55,10 +55,9 @@ export default function Home() {
       .sort((a, b) => MEAL_ORDER.indexOf(a.mealType) - MEAL_ORDER.indexOf(b.mealType));
   }
 
-  // Group past meals by date, excluding today
+  // Group past meals by date, newest first — simple chronological list
   type AllMealType = NonNullable<typeof allMeals>[number];
-  const todayConvenerId = meals && meals.length > 0 ? meals[0].convenerId : null;
-  const pastDayGroups: { date: string; convenerId: number | null; convenerName: string; meals: AllMealType[] }[] = [];
+  const pastDayGroups: { date: string; convenerName: string; meals: AllMealType[] }[] = [];
   if (allMeals) {
     const dateMap = new Map<string, AllMealType[]>();
     for (const m of allMeals) {
@@ -69,21 +68,12 @@ export default function Home() {
     const sortedDates = [...dateMap.keys()].sort((a, b) => b.localeCompare(a));
     for (const date of sortedDates) {
       const dayMeals = dateMap.get(date)!;
-      const convenerId = dayMeals[0].convenerId;
       const convenerName = dayMeals[0].convenerName;
       const sorted = dayMeals
-        .filter(m => m.convenerId === convenerId)
+        .filter(m => m.convenerId === dayMeals[0].convenerId)
         .sort((a, b) => MEAL_ORDER.indexOf(a.mealType) - MEAL_ORDER.indexOf(b.mealType));
-      pastDayGroups.push({ date, convenerId, convenerName, meals: sorted });
+      pastDayGroups.push({ date, convenerName, meals: sorted });
     }
-    // Sort: today's on-duty convener's records first (newest first), then others (newest first)
-    pastDayGroups.sort((a, b) => {
-      const aIsOnDuty = a.convenerId === todayConvenerId;
-      const bIsOnDuty = b.convenerId === todayConvenerId;
-      if (aIsOnDuty && !bIsOnDuty) return -1;
-      if (!aIsOnDuty && bIsOnDuty) return 1;
-      return b.date.localeCompare(a.date);
-    });
   }
 
   return (
@@ -188,25 +178,11 @@ export default function Home() {
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {pastDayGroups.map((day, idx) => {
+                  {pastDayGroups.map((day) => {
                     const isOpen = expandedDay === day.date;
-                    const isOnDuty = day.convenerId === todayConvenerId;
-                    const prevIsOnDuty = idx > 0 && pastDayGroups[idx - 1].convenerId === todayConvenerId;
-                    const showOtherLabel = !isOnDuty && (idx === 0 || prevIsOnDuty);
-                    const showOnDutyLabel = isOnDuty && (idx === 0 || !pastDayGroups[idx - 1] || pastDayGroups[idx - 1].convenerId !== todayConvenerId);
                     return (
                       <div key={day.date}>
-                        {showOnDutyLabel && (
-                          <p className="text-xs font-semibold uppercase tracking-widest text-primary/70 px-1 pb-1">
-                            {todayConvenerName}'s Previous Meals
-                          </p>
-                        )}
-                        {showOtherLabel && (
-                          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground px-1 pt-3 pb-1">
-                            Previous Conveners
-                          </p>
-                        )}
-                      <div className={`border rounded-xl overflow-hidden ${isOnDuty ? 'border-primary/30' : 'border-border/60'}`}>
+                      <div className="border border-border/60 rounded-xl overflow-hidden">
                         {/* Date header row — click to expand */}
                         <button
                           onClick={() => setExpandedDay(isOpen ? null : day.date)}
@@ -308,7 +284,7 @@ export default function Home() {
                             <div className="w-px h-8 bg-border" />
                             <div className="text-sm">
                               <p className="font-medium">{meal.convenerName}</p>
-                              <p className="text-muted-foreground text-xs">{meal.convenerSection}</p>
+                              <p className="text-muted-foreground text-xs">JUSL Boys Hostel</p>
                             </div>
                           </div>
                         </CardContent>
@@ -343,7 +319,7 @@ export default function Home() {
                           </div>
                           <div>
                             <p className="font-semibold text-sm">{summary.convenerName}</p>
-                            <p className="text-xs text-muted-foreground">{summary.convenerSection} • {summary.totalRatings} ratings</p>
+                            <p className="text-xs text-muted-foreground">{summary.totalRatings} ratings</p>
                           </div>
                         </div>
                         <div className="text-right">

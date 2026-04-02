@@ -86,7 +86,7 @@ export default function Admin() {
     createConvener.mutate({
       data: {
         name: cName,
-        section: cSection,
+        section: "JUSL Boys Hostel",
         phone: cPhone || undefined,
         email: cEmail || undefined,
         password: cPass
@@ -227,10 +227,6 @@ export default function Admin() {
                         <Input value={cName} onChange={e=>setCName(e.target.value)} required />
                       </div>
                       <div className="space-y-2">
-                        <Label>Section / Block</Label>
-                        <Input value={cSection} onChange={e=>setCSection(e.target.value)} required placeholder="e.g. Block A, Wing 1"/>
-                      </div>
-                      <div className="space-y-2">
                         <Label>Phone (Optional)</Label>
                         <Input value={cPhone} onChange={e=>setCPhone(e.target.value)} />
                       </div>
@@ -277,7 +273,7 @@ export default function Admin() {
                                 </Badge>
                               )}
                             </div>
-                            <p className="text-sm text-muted-foreground">{c.section} {c.phone ? `• ${c.phone}` : ''}</p>
+                            <p className="text-sm text-muted-foreground">JUSL Boys Hostel {c.phone ? `• ${c.phone}` : ''}</p>
                             <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
                               <Clock className="w-3 h-3" />
                               Serving since {format(new Date(c.createdAt), 'MMM d, yyyy')} — <strong>{daysServed} day{daysServed !== 1 ? 's' : ''}</strong>
