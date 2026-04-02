@@ -55,25 +55,38 @@ export default function Home() {
       .sort((a, b) => MEAL_ORDER.indexOf(a.mealType) - MEAL_ORDER.indexOf(b.mealType));
   }
 
-  // Group past meals by date, newest first — simple chronological list
+  // Group past meals by convener → days (newest first), current on-duty convener first
   type AllMealType = NonNullable<typeof allMeals>[number];
-  const pastDayGroups: { date: string; convenerName: string; meals: AllMealType[] }[] = [];
+  type DayEntry = { date: string; meals: AllMealType[] };
+  type ConvenerHistory = { convenerId: number; convenerName: string; days: DayEntry[] };
+  const convenerHistoryGroups: ConvenerHistory[] = [];
+  const todayConvenerId = meals && meals.length > 0 ? meals[0].convenerId : null;
+
   if (allMeals) {
-    const dateMap = new Map<string, AllMealType[]>();
+    // Build a map: convenerId → { name, dateMap }
+    const cMap = new Map<number, { name: string; dateMap: Map<string, AllMealType[]> }>();
     for (const m of allMeals) {
       if (m.date === today) continue;
-      if (!dateMap.has(m.date)) dateMap.set(m.date, []);
-      dateMap.get(m.date)!.push(m);
+      if (!cMap.has(m.convenerId)) cMap.set(m.convenerId, { name: m.convenerName, dateMap: new Map() });
+      const entry = cMap.get(m.convenerId)!;
+      if (!entry.dateMap.has(m.date)) entry.dateMap.set(m.date, []);
+      entry.dateMap.get(m.date)!.push(m);
     }
-    const sortedDates = [...dateMap.keys()].sort((a, b) => b.localeCompare(a));
-    for (const date of sortedDates) {
-      const dayMeals = dateMap.get(date)!;
-      const convenerName = dayMeals[0].convenerName;
-      const sorted = dayMeals
-        .filter(m => m.convenerId === dayMeals[0].convenerId)
-        .sort((a, b) => MEAL_ORDER.indexOf(a.mealType) - MEAL_ORDER.indexOf(b.mealType));
-      pastDayGroups.push({ date, convenerName, meals: sorted });
+    for (const [convenerId, { name, dateMap }] of cMap) {
+      const days: DayEntry[] = [...dateMap.keys()]
+        .sort((a, b) => b.localeCompare(a))
+        .map(date => ({
+          date,
+          meals: dateMap.get(date)!.sort((a, b) => MEAL_ORDER.indexOf(a.mealType) - MEAL_ORDER.indexOf(b.mealType))
+        }));
+      convenerHistoryGroups.push({ convenerId, convenerName: name, days });
     }
+    // Current on-duty convener first, then others newest-first by their latest date
+    convenerHistoryGroups.sort((a, b) => {
+      if (a.convenerId === todayConvenerId) return -1;
+      if (b.convenerId === todayConvenerId) return 1;
+      return (b.days[0]?.date ?? "").localeCompare(a.days[0]?.date ?? "");
+    });
   }
 
   return (
@@ -165,79 +178,104 @@ export default function Home() {
               </Card>
             )}
 
-            {/* Previous Days History — only shown when records exist */}
-            {(historyLoading || pastDayGroups.length > 0) && (
+            {/* Previous Days History — grouped by convener, only shown when records exist */}
+            {(historyLoading || convenerHistoryGroups.length > 0) && (
             <div className="pt-4">
               <h2 className="text-xl font-bold tracking-tight mb-4 flex items-center gap-2">
                 <History className="w-5 h-5 text-muted-foreground" />
                 Previous Days
               </h2>
               {historyLoading ? (
-                <div className="space-y-2">
-                  {[1, 2, 3].map(i => <Skeleton key={i} className="h-14 w-full rounded-xl" />)}
+                <div className="space-y-4">
+                  {[1, 2].map(i => <Skeleton key={i} className="h-32 w-full rounded-xl" />)}
                 </div>
               ) : (
-                <div className="space-y-2">
-                  {pastDayGroups.map((day) => {
-                    const isOpen = expandedDay === day.date;
+                <div className="space-y-5">
+                  {convenerHistoryGroups.map((group, gIdx) => {
+                    const isCurrentConvener = group.convenerId === todayConvenerId;
                     return (
-                      <div key={day.date}>
-                      <div className="border border-border/60 rounded-xl overflow-hidden">
-                        {/* Date header row — click to expand */}
-                        <button
-                          onClick={() => setExpandedDay(isOpen ? null : day.date)}
-                          className="w-full flex items-center justify-between px-4 py-3 bg-muted/30 hover:bg-muted/50 transition-colors text-left"
-                        >
-                          <div className="flex items-center gap-3">
-                            <Calendar className="w-4 h-4 text-muted-foreground shrink-0" />
-                            <div>
-                              <span className="font-semibold text-sm">
-                                {format(new Date(day.date), 'EEEE, MMMM d, yyyy')}
-                              </span>
-                              <span className="text-xs text-muted-foreground ml-2">· {day.convenerName}</span>
-                            </div>
+                      <motion.div
+                        key={group.convenerId}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: gIdx * 0.08 }}
+                        className={`border-2 rounded-xl overflow-hidden ${isCurrentConvener ? 'border-primary/25' : 'border-border/50'}`}
+                      >
+                        {/* Convener group header */}
+                        <div className={`flex items-center gap-3 px-4 py-3 border-b ${isCurrentConvener ? 'bg-primary/5 border-primary/15' : 'bg-muted/30 border-border/40'}`}>
+                          <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${isCurrentConvener ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
+                            <ChefHat className="w-4 h-4" />
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-xs text-muted-foreground">{day.meals.length} meal{day.meals.length !== 1 ? 's' : ''}</span>
-                            {isOpen ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+                          <div className="flex-1 min-w-0">
+                            <p className="font-semibold text-sm leading-none">{group.convenerName}</p>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              {group.days.length} day{group.days.length !== 1 ? 's' : ''} on record
+                            </p>
                           </div>
-                        </button>
-
-                        {/* Expandable meals */}
-                        <AnimatePresence initial={false}>
-                          {isOpen && (
-                            <motion.div
-                              key="content"
-                              initial={{ height: 0, opacity: 0 }}
-                              animate={{ height: "auto", opacity: 1 }}
-                              exit={{ height: 0, opacity: 0 }}
-                              transition={{ duration: 0.2 }}
-                              className="overflow-hidden"
-                            >
-                              <div className="divide-y divide-border/40">
-                                {day.meals.map((meal) => {
-                                  const cfg = mealConfig[meal.mealType] ?? mealConfig["Dinner"];
-                                  return (
-                                    <div key={meal.id} className="flex items-start gap-3 px-4 py-3 bg-card hover:bg-muted/20 transition-colors">
-                                      <span className="text-lg shrink-0">{cfg.icon}</span>
-                                      <div className="flex-1 min-w-0">
-                                        <Badge variant="outline" className={`text-xs font-semibold mb-1 ${cfg.badgeClass}`}>
-                                          {cfg.label}
-                                        </Badge>
-                                        <p className="font-medium text-sm leading-snug">{meal.items}</p>
-                                        {meal.description && (
-                                          <p className="text-muted-foreground text-xs mt-0.5">{meal.description}</p>
-                                        )}
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </motion.div>
+                          {isCurrentConvener && (
+                            <Badge className="text-xs bg-primary/90 text-primary-foreground shrink-0">Current</Badge>
                           )}
-                        </AnimatePresence>
-                      </div>
-                      </div>
+                        </div>
+
+                        {/* Days list inside this convener group */}
+                        <div className="divide-y divide-border/30">
+                          {group.days.map((day) => {
+                            const isOpen = expandedDay === `${group.convenerId}-${day.date}`;
+                            return (
+                              <div key={day.date}>
+                                <button
+                                  onClick={() => setExpandedDay(isOpen ? null : `${group.convenerId}-${day.date}`)}
+                                  className="w-full flex items-center justify-between px-4 py-3 bg-card hover:bg-muted/20 transition-colors text-left"
+                                >
+                                  <div className="flex items-center gap-3">
+                                    <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                                    <span className="font-medium text-sm">
+                                      {format(new Date(day.date), 'EEEE, MMMM d, yyyy')}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <span className="text-xs text-muted-foreground">{day.meals.length} meal{day.meals.length !== 1 ? 's' : ''}</span>
+                                    {isOpen ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />}
+                                  </div>
+                                </button>
+
+                                <AnimatePresence initial={false}>
+                                  {isOpen && (
+                                    <motion.div
+                                      key="content"
+                                      initial={{ height: 0, opacity: 0 }}
+                                      animate={{ height: "auto", opacity: 1 }}
+                                      exit={{ height: 0, opacity: 0 }}
+                                      transition={{ duration: 0.18 }}
+                                      className="overflow-hidden"
+                                    >
+                                      <div className="divide-y divide-border/30 bg-muted/10">
+                                        {day.meals.map((meal) => {
+                                          const cfg = mealConfig[meal.mealType] ?? mealConfig["Dinner"];
+                                          return (
+                                            <div key={meal.id} className="flex items-start gap-3 px-5 py-3">
+                                              <span className="text-base shrink-0">{cfg.icon}</span>
+                                              <div className="flex-1 min-w-0">
+                                                <Badge variant="outline" className={`text-xs font-semibold mb-0.5 ${cfg.badgeClass}`}>
+                                                  {cfg.label}
+                                                </Badge>
+                                                <p className="font-medium text-sm leading-snug">{meal.items}</p>
+                                                {meal.description && (
+                                                  <p className="text-muted-foreground text-xs mt-0.5">{meal.description}</p>
+                                                )}
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    </motion.div>
+                                  )}
+                                </AnimatePresence>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
                     );
                   })}
                 </div>
